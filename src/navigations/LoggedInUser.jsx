@@ -7,11 +7,11 @@ function LoggedInUser() {
   if (isLoading) {
     return <p>Loading... </p>;
   }
+
   if (!isLoggedIn) {
     return <Navigate to="/" />;
   }
 
   return <Outlet />;
 }
-
 export default LoggedInUser;

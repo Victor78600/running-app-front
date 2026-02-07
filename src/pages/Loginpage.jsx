@@ -18,10 +18,11 @@ function LoginPage() {
     const password = passwordInput.current.value;
     try {
       const response = await myApi.post("/auth/login", { username, password });
-      // console.log("success", response);
-      localStorage.setItem("authToken", response.data.token);
-      await authenticateUser();
-      navigate("/");
+    localStorage.setItem("authToken", response.data.token);
+    //   console.log("success", response.data);
+    await authenticateUser();
+    navigate("/");
+
     } catch (error) {
       console.log(error.response);
       setError(error.response.data.message);

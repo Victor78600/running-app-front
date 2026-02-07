@@ -8,7 +8,7 @@ myApi.getUserInfos = function () {
   return myApi
     .get("/auth/verify")
     .then((response) => {
-        console.log(response.data);
+        // console.log(response.data);
       return response.data;
     })
     .catch((error) => console.log(error));
@@ -16,7 +16,7 @@ myApi.getUserInfos = function () {
 
 myApi.signup = function (userInfos) {
     console.log("Test")
-    console.log(userInfos)
+    // console.log(userInfos)
   return myApi
     .post("/auth/signup", userInfos)
     .then((response) => response.data)

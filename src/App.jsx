@@ -19,10 +19,9 @@ function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
-
             <Route element={<LoggedInUser />}>
-              <Route path="/user" element={<UserLayout />} />
               <Route path="/:id" element={<ProfilPage />} />
+              <Route path="/user" element={<UserLayout />} />
             </Route>
             
             <Route element={<LoggedOutUser />}>

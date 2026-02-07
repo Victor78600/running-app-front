@@ -1,23 +1,25 @@
 import { Link, NavLink } from "react-router-dom";
 import "./Navbar.css";
-// import { useAuth } from "./../../context/AuthContext";
+import { useAuth } from "./../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 // import Avatar from "../Avatar/Avatar";
 
 function Navbar() {
-//   const { isLoggedIn, authenticateUser, user } = useAuth();
+  const { isLoggedIn, authenticateUser, user } = useAuth();
   const navigate = useNavigate();
 
+    //Button Logout
+  const handleLogout = () => {
+    localStorage.removeItem("authToken");
+    authenticateUser();
+  };
+
   //Change the title if the user is connected or not
-  const title = "Site de Victor";
+  const title = user ? `Hello ${user.firstname}` : "RunApp";
 
   //Button Home
   const handleHomeButton = () => {
-    navigate("/");
-  };
-
-const handleLoginButton = () => {
-    navigate("/signup");
+    navigate(`/`);
   };
 
   return (
@@ -40,15 +42,22 @@ const handleLoginButton = () => {
       </Link>
       <nav>
         <ul>
+          {isLoggedIn ? (
             <li>
-                <button
-                    id="signupButton"
-                    className="NavButton"
-                    onClick={handleLoginButton}
-                >
-                    Signup
-                </button>
+              <button className="NavButton" onClick={handleLogout}>
+                Logout
+              </button>
             </li>
+          ) : (
+            <>
+              <li>
+                <NavLink to="/login">Login</NavLink>
+              </li>
+              <li>
+                <NavLink to="/signup">Signup</NavLink>
+              </li>
+            </>
+          )}
         </ul>
       </nav>
     </div>

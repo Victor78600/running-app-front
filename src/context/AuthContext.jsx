@@ -28,6 +28,7 @@ function AuthContextWrapper({ children }) {
       setUser(user);
       setIsLoggedIn(true);
       setIsLoading(false);
+      return user;
     } catch (error) {
       setUser(null);
       setIsLoggedIn(false);
@@ -36,9 +37,14 @@ function AuthContextWrapper({ children }) {
     }
   }
 
-  useEffect(() => {
+useEffect(() => {
+  const token = localStorage.getItem("authToken");
+  if (token) {
     authenticateUser();
-  }, []);
+  } else {
+    setIsLoading(false);
+  }
+}, []);
 
   return (
     <AuthContext.Provider
