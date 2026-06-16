@@ -14,4 +14,5 @@ function LoggedInUser() {
 
   return <Outlet />;
 }
+
 export default LoggedInUser;

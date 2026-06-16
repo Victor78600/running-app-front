@@ -1,22 +1,34 @@
-const runningSessions = {
+type Level = "beginner" | "intermediate" | "advanced";
+type SessionType =
+  | "Endurance fondamentale"
+  | "Footing léger"
+  | "Sortie longue"
+  | "Fractionné"
+  | "Tempo"
+  | "Côtes";
+
+interface PlanSession {
+  day: string;
+  type: SessionType;
+  duration: string;
+}
+
+const runningSessions: Record<Level, SessionType[]> = {
   beginner: ["Endurance fondamentale", "Footing léger"],
   intermediate: ["Endurance fondamentale", "Sortie longue", "Fractionné", "Tempo"],
-  advanced: ["Endurance fondamentale", "Sortie longue", "Fractionné", "Tempo", "Côtes"]
+  advanced: ["Endurance fondamentale", "Sortie longue", "Fractionné", "Tempo", "Côtes"],
 };
 
-function generatePlan(level, sessionsPerWeek) {
+function generatePlan(level: Level, sessionsPerWeek: number): PlanSession[] {
   const availableSessions = runningSessions[level];
-  const plan = [];
+  const plan: PlanSession[] = [];
 
-  // Minimum 2 séances, maximum 6
   sessionsPerWeek = Math.max(2, Math.min(sessionsPerWeek, 6));
 
   for (let i = 0; i < sessionsPerWeek; i++) {
-    // Choisir une séance de façon cyclique pour équilibrer
     const sessionType = availableSessions[i % availableSessions.length];
 
-    // Durée / distance selon niveau
-    let duration;
+    let duration: number;
     switch (sessionType) {
       case "Endurance fondamentale":
         duration = level === "beginner" ? 30 : level === "intermediate" ? 45 : 60;
@@ -30,8 +42,7 @@ function generatePlan(level, sessionsPerWeek) {
       case "Fractionné":
         duration = 20;
         break;
-      case "Tempo / seuil":
-        // Course à allure soutenue mais confortable, souvent 20–40 min
+      case "Tempo":
         duration = 30;
         break;
       case "Côtes":
@@ -42,14 +53,14 @@ function generatePlan(level, sessionsPerWeek) {
     plan.push({
       day: `Séance ${i + 1}`,
       type: sessionType,
-      duration: `${duration} min`
+      duration: `${duration} min`,
     });
   }
 
   return plan;
 }
 
-const level = "intermediate"; // beginner / intermediate / advanced
+const level: Level = "intermediate";
 const sessionsPerWeek = 4;
 
 const myPlan = generatePlan(level, sessionsPerWeek);
