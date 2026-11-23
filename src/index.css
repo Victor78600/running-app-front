@@ -1,5 +1,7 @@
+/* Styles globaux de toute l'application (chargés dans main.tsx) */
 @import "tailwindcss";
 
+/* Police, couleurs et thème par défaut (sombre) */
 :root {
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
@@ -15,6 +17,7 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Liens */
 a {
   font-weight: 500;
   color: #646cff;
@@ -33,6 +36,7 @@ h1 {
   line-height: 1.1;
 }
 
+/* Boutons */
 button {
   border-radius: 8px;
   border: 1px solid transparent;
@@ -52,6 +56,7 @@ button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
 }
 
+/* Couleurs si le système de l'utilisateur est en thème clair */
 @media (prefers-color-scheme: light) {
   :root {
     color: #213547;
@@ -63,4 +68,29 @@ button:focus-visible {
   button {
     background-color: #f9f9f9;
   }
+}
+
+/* Boutons de choix et champs des formulaires (inscription et préférences) */
+.form-input {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ccc;
+  background: #fff;
+  color: #222;
+  padding: 10px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Choix sélectionné : en bleu */
+.form-input.selected,
+button.form-input.selected {
+  background: #1d4ed8;
+  color: #fff;
+  border-color: #1d4ed8;
+}
+
+button.form-input:hover {
+  background: #e5e7eb;
 }

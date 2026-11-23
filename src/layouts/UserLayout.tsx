@@ -1,3 +1,4 @@
+// Page /user : page d'accueil de l'utilisateur, encore vide (texte provisoire)
 function UserLayout() {
   return (
     <>

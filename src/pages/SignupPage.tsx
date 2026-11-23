@@ -1,19 +1,28 @@
+// Page d'inscription (/signup) : formulaire en plusieurs étapes qui défilent horizontalement.
+// Étape 1 : création du compte. Étapes suivantes : profil et préférences d'entraînement,
+// enregistrés à la fin (handleSubmitFinalStep).
+// Parcours « course » : 1 compte, 2 naissance, 3 objectif, 4 distance, 5 temps visé, 6 date de course,
+//                       7 séances/semaine, 8 jours disponibles, 9 jour de sortie longue, 10 terminé.
+// Parcours « améliorer » : 1, 2, 3, 4 temps/VMA/demi-Cooper, 5 séances, 6 jours, 7 sortie longue, 8 terminé.
 import { useRef, useState } from "react";
 import myApi from "../service/Service";
 import axios from "axios";
-import "./Loginpage.css";
 import { Link } from "react-router-dom";
 import "./SignupPage.css";
+import { checkCourseDate, getMinCourseDate, toLocalISO } from "../utils/trainingDates";
+import { levelFromVma, vmaFromTargetTime } from "../utils/vma";
 
-const date = new Date();
-const today = date.toISOString().split("T")[0];
-
-date.setFullYear(date.getFullYear() + 1);
-const endDate = date.toISOString().split("T")[0];
-
+// Objectif choisi à l'étape 3 : préparer une course ou s'améliorer
 type Goal = "course" | "improve" | null;
 
 function SignupPage() {
+  // Aujourd'hui et dans un an (bornes des champs date), en date locale AAAA-MM-JJ.
+  // Calculées à chaque affichage et non au chargement du fichier, pour rester justes après minuit.
+  const now = new Date();
+  const today = toLocalISO(now);
+  const endDate = toLocalISO(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate()));
+
+  // Champs lus à l'envoi de l'étape (non contrôlés par React)
   const firstnameInput = useRef<HTMLInputElement>(null);
   const lastnameInput = useRef<HTMLInputElement>(null);
   const usernameInput = useRef<HTMLInputElement>(null);
@@ -21,26 +30,30 @@ function SignupPage() {
   const birthdayInput = useRef<HTMLInputElement>(null);
   // const courseInput = useRef<HTMLButtonElement>(null);
   // const { user, setUser } = useAuth();
+  // Réponses de l'utilisateur, mémorisées d'une étape à l'autre
   const [error, setError] = useState("");
   const [goal, setGoal] = useState<Goal>(null);
   const [distance, setDistance] = useState<number | null>(null);
-  const [level, setLevel] = useState<number | null>(null);
+  const [level] = useState<number | null>(null); // fixé uniquement par l'ancienne étape « niveau », désactivée
   const [birthday, setBirthday] = useState<string>("");
   const [targetTime, setTargetTime] = useState<string>("");
-  const [courseDate, setCourseDate] = useState<string>(today);
+  const [courseDate, setCourseDate] = useState<string>("");
+  const [beginningDate] = useState<string>(today);
   const [sessionsPerWeek, setSessionsPerWeek] = useState<number | null>(null);
   const [availableDays, setAvailableDays] = useState<string[]>([]);
   const [longRunDay, setLongRunDay] = useState<string>("");
-  let [vmaDirect, setVmaDirect] = useState<number | null>(null);
+  const [vmaDirect, setVmaDirect] = useState<number | null>(null);
   const [demiCooperDistance, setDemiCooperDistance] = useState<number | null>(null);
-  const [step, setStep] = useState(1);
-  const [userId, setUserId] = useState<string | null>(null);
+  const [step, setStep] = useState(1); // étape affichée (1 = création du compte)
+  const [userId, setUserId] = useState<string | null>(null); // id du compte créé à l'étape 1, pour enregistrer la suite
 
+  // Affiche un message d'erreur pendant 3 secondes
   function showError(message: string) {
     setError(message);
     setTimeout(() => setError(""), 3000);
   }
 
+  // Étape 1 : crée le compte (le token reçu connecte l'utilisateur) puis passe à l'étape 2
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const firstname = firstnameInput.current!.value;
@@ -59,6 +72,7 @@ function SignupPage() {
     }
   }
 
+  // Étape 2 : date de naissance obligatoire
   async function handleSubmitStepTwo(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const birthdayValue = birthdayInput.current?.value ?? "";
@@ -80,12 +94,20 @@ function SignupPage() {
   }
 
 
+  // Étapes intermédiaires : contrôle les réponses de l'étape en cours puis passe à la suivante.
+  // index = numéro de l'étape envoyée.
   async function handleSubmitStep(event: React.FormEvent<HTMLFormElement>, index: number) {
     event.preventDefault();
+    // Date de course trop proche (minimum de semaines de préparation selon la distance)
+    if (goal === "course" && step >= 6) {
+      const dateError = checkCourseDate(courseDate, distance);
+      if (dateError) { showError(dateError); return; }
+    }
     const errorDay = document.querySelector<HTMLElement>(".available-day.ra-hide");
     const errorVMA = document.querySelector<HTMLElement>(".vma-error.ra-hide");
     // console.log("availableDays :", availableDays[0] === null)
-    if( !!sessionsPerWeek && ((index=== 8 && goal === "course") || (index === 7 && goal === "improve")) && availableDays.length < sessionsPerWeek){
+    // Étape « jours disponibles » : il faut au moins autant de jours que de séances par semaine
+    if( !!sessionsPerWeek && ((index=== 8 && goal === "course") || (index === 6 && goal === "improve")) && availableDays.length < sessionsPerWeek){
       showError("Le nombre de sessions par semaine est inférieur au nombre de jours choisis");
       if (errorDay) {
         errorDay.style.display = "block";
@@ -97,8 +119,14 @@ function SignupPage() {
       }
     }
 
-    if(step === 5 && goal === "improve"){
-      if (!(!!distance && (!!targetTime || targetTime !== "")) && !vmaDirect &&  !demiCooperDistance){
+    // Parcours « améliorer » : distance obligatoire (elle choisit le plan), puis au moins
+    // un moyen d'estimer la VMA (meilleur temps sur cette distance, VMA, ou demi-Cooper)
+    if(step === 4 && goal === "improve"){
+      if (!distance) {
+        showError("Choisis la distance sur laquelle tu veux progresser.");
+        return;
+      }
+      if (!targetTime && !vmaDirect && !demiCooperDistance){
         if (errorVMA) {
           errorVMA.style.display = "block";
         }
@@ -109,8 +137,7 @@ function SignupPage() {
         }
       }
     }
-    
-    console.log("step", index);
+
     try {
       setStep(index + 1);
     } catch (err) {
@@ -120,12 +147,14 @@ function SignupPage() {
     }
   }
 
+  // Coche / décoche un jour disponible
   function toggleDay(day: string) {
     setAvailableDays((prevDays) =>
       prevDays.includes(day) ? prevDays.filter((item) => item !== day) : [...prevDays, day]
     );
   }
 
+  // Bouton « prev » : revient à l'étape précédente
   async function handlePreviousStep(event: React.MouseEvent<HTMLButtonElement>, index: number) {
     event.preventDefault();
     try {
@@ -137,11 +166,18 @@ function SignupPage() {
     }
   }
 
+  // Dernière étape (jour de sortie longue) : contrôles finaux, calcul de la VMA et du niveau,
+  // puis enregistrement de toutes les réponses (PUT /users/:id)
   async function handleSubmitFinalStep(event: React.FormEvent<HTMLFormElement>, index: number) {
     const errorElement = document.querySelector<HTMLElement>(".long-run-day-error.ra-hide");
     event.preventDefault();
+    if (goal === "course" && step >= 6) {
+      const dateError = checkCourseDate(courseDate, distance);
+      if (dateError) { showError(dateError); return; }
+    }
+    // Le jour de sortie longue doit faire partie des jours disponibles
     if(!availableDays.includes(longRunDay)){
-      showError("Le nombre de sessions par semaine est inférieur au nombre de jours choisis");
+      showError("Le jour choisi pour le run long ne fait pas partie des jours souhaités pour courir");
       if (errorElement) {
         errorElement.style.display = "block";
       }
@@ -157,46 +193,35 @@ function SignupPage() {
       return;
     }
 
-    if(vmaDirect === null){
-      if (distance !== null && targetTime !== null) {
-        const parts = targetTime.split(":");
-      
-        const heures = parseInt(parts[0]);
-        const minutes = parseInt(parts[1] || "0");
-        const totalMinutes = heures * 60 + minutes;
-    
-        const allureMinParKm = totalMinutes / distance;
-        const vma = 60 / allureMinParKm;
-    
-        const vmaCoefficients: Record<number, number> = {
-          5: 0.95,
-          10: 0.9,
-          21: 0.85,
-          42: 0.80,
-        };
-    
-        if (distance in vmaCoefficients) {
-          vmaDirect = parseFloat(Number((vma / vmaCoefficients[distance])).toFixed(1));
-        }
+    // 1. VMA : saisie directe, sinon test demi-Cooper, sinon estimée depuis le temps.
+    //    Variable locale : modifier l'état vmaDirect ne serait pris en compte qu'au prochain rendu.
+    let finalVma = vmaDirect;
+    if (finalVma === null) {
+      if (demiCooperDistance !== null) {
+        // Demi-Cooper : km parcourus en 6 min × 10 = VMA en km/h (ex : 1,5 km → 15 km/h)
+        finalVma = demiCooperDistance * 10;
+      } else if (distance !== null && targetTime) {
+        finalVma = vmaFromTargetTime(distance, targetTime);
       }
-    
-      if(demiCooperDistance !== null){
-        vmaDirect = demiCooperDistance / 100
-      }
-  }
+    }
 
+    // 2. Niveau : déduit de la VMA (sauf s'il a été choisi par l'utilisateur)
+    const finalLevel = level ?? (finalVma ? levelFromVma(finalVma) : 1);
+
+    // Enregistre toutes les réponses puis affiche l'écran « Inscription terminée »
     try {
       await myApi.put(`/users/${userId}`, {
         birthday,
         course: goal,
         distance,
-        level,
+        level: finalLevel,
         targetTime,
         courseDate,
+        beginningDate,
         sessionsPerWeek,
         availableDays,
         longRunDay,
-        vmaDirect,
+        vmaDirect: finalVma,
         demiCooperDistance,
       });
       setStep(index + 1);
@@ -207,30 +232,35 @@ function SignupPage() {
     }
   }
 
+  // À partir de l'étape 5, les numéros d'étape diffèrent selon le parcours :
+  // ces booléens indiquent quand afficher chaque étape commune aux deux parcours.
   const showSessionStep =
     (goal === "course" && step >= 7 && step <= 11) ||
-    (goal === "improve" && step >= 6 && step <= 11);
+    (goal === "improve" && step >= 5 && step <= 11);
 
   const showAvailableDaysStep =
     (goal === "course" && step >= 8 && step <= 11) ||
-    (goal === "improve" && step >= 7 && step <= 11);
+    (goal === "improve" && step >= 6 && step <= 11);
 
   const showLongRunDay =
     (goal === "course" && step >= 9 && step <= 11) ||
-    (goal === "improve" && step >= 8 && step <= 11);
+    (goal === "improve" && step >= 7 && step <= 11);
 
   const showFinalStep =
     (goal === "course" && step >= 10 ) ||
-    (goal === "improve" && step >= 9);
+    (goal === "improve" && step >= 8);
 
   return (
     <div className="form-wrapper">
+      {/* Bouton retour, à partir de l'étape 3 */}
       {step > 2 && step <= 11 && (
         <button className="previous-step" onClick={(event) => handlePreviousStep(event, step)}>
           <p>prev</p>
         </button>
       )}
+      {/* Bande qui glisse vers la gauche d'un écran par étape (styles dans SignupPage.css) */}
       <div className="form-slider" style={{ transform: `translateX(-${(step - 1) * 100}%)` }}>
+        {/* Étape 1 : création du compte */}
         {step >= 1 && step <= 11 && (
           <form className="form-step step-one" onSubmit={handleSubmit}>
             <div className="form-input">
@@ -250,10 +280,10 @@ function SignupPage() {
               <input type="password" ref={passwordInput} id="password" />
             </div>
             <button className="form-input">Signup</button>
-            <p className="error">{error}</p>
           </form>
         )}
 
+        {/* Étape 2 : date de naissance */}
         {step >= 2 && step <= 11 && (
           <form className="form-step step-two" onSubmit={handleSubmitStepTwo}>
             <div className="form-input">
@@ -272,6 +302,7 @@ function SignupPage() {
           </form>
         )}
 
+        {/* Étape 3 : objectif (course ou amélioration) */}
         {step >= 3 && step <= 11 && (
           <form className="form-step step-three" onSubmit={(event) => handleSubmitStep(event, step)}>
             <h3>Quel est ton objectif ?</h3>
@@ -290,6 +321,7 @@ function SignupPage() {
           </form>
         )}
 
+        {/* Étape 4 « course » : distance */}
         {step >= 4 && step <= 11 && goal === "course" && (
           <form className="form-step step-four" onSubmit={(event) => handleSubmitStep(event, step)}>
             <h3>Quelle distance de course prévois-tu ?</h3>
@@ -308,7 +340,8 @@ function SignupPage() {
           </form>
         )}
 
-        {step >= 4 && step <= 11 && goal === "improve" && (
+        {/* Ancienne étape 4 « améliorer » (choix du niveau), désactivée : le niveau est déduit de la VMA */}
+        {/* {step >= 4 && step <= 11 && goal === "improve" && (
           <form className="form-step step-four" onSubmit={(event) => handleSubmitStep(event, step)}>
             <h3>Quel est ton niveau de course ?</h3>
             <button className="form-input" onClick={() => setLevel(1)}>
@@ -321,31 +354,14 @@ function SignupPage() {
               Avancé
             </button>
           </form>
-        )}
+        )} */}
 
-        {step >= 5 && step <= 11 && goal === "course" && (
+                {/* Étape 4 « améliorer » : meilleur temps récent, VMA connue, ou test demi-Cooper */}
+                {step >= 4 && step <= 11 && goal === "improve" && (
           <form className="form-step step-five" onSubmit={(event) => handleSubmitStep(event, step)}>
-            <h3>Quelle est ton objectif de temps pour cette distance ?</h3>
-            <input
-              type="time"
-              id="appt"
-              name="appt"
-              min="00:10"
-              max="10:00"
-              value={targetTime}
-              onChange={(event) => setTargetTime(event.target.value)}
-              required
-            />
-            <button className="form-input">Etape suivante</button>
-          </form>
-        )}
-
-        {step >= 5 && step <= 11 && goal === "improve" && (
-          <form className="form-step step-five" onSubmit={(event) => handleSubmitStep(event, step)}>
-            <h3>3 options s'offrent à toi</h3>
             <div>
               <h2>
-                Quelle est votre meilleur temps durant les derniers mois sur une des distances suivante ?
+                Sur quelle distance veux-tu progresser ?
               </h2>
               <div>
                 <input type="radio" id="distance-5k" name="scales" onClick={() => setDistance(5)}/>
@@ -363,6 +379,10 @@ function SignupPage() {
                 <input type="radio" id="distance-42k" name="scales" onClick={() => setDistance(42)}/>
                 <label htmlFor="distance-42k">42K</label>
               </div>
+            </div>
+            <h3>Pour estimer ta VMA, 3 options s'offrent à toi</h3>
+            <div>
+              <label htmlFor="appt">Ton meilleur temps de ces derniers mois sur cette distance</label>
               <input
               type="time"
               id="appt"
@@ -407,6 +427,25 @@ function SignupPage() {
           </form>
         )}
 
+        {/* Étape 5 « course » : temps visé */}
+        {step >= 5 && step <= 11 && goal === "course" && (
+          <form className="form-step step-five" onSubmit={(event) => handleSubmitStep(event, step)}>
+            <h3>Quelle est ton objectif de temps pour cette distance ?</h3>
+            <input
+              type="time"
+              id="appt"
+              name="appt"
+              min="00:10"
+              max="10:00"
+              value={targetTime}
+              onChange={(event) => setTargetTime(event.target.value)}
+              required
+            />
+            <button className="form-input">Etape suivante</button>
+          </form>
+        )}
+
+        {/* Étape 6 « course » : date de la course (pas avant le minimum de préparation) */}
         {step >= 6 && step <= 11 && goal === "course" && (
           <form className="form-step step-six" onSubmit={(event) => handleSubmitStep(event, step)}>
             <label htmlFor="courseDate">Quelle est la date de ta course ?</label>
@@ -416,13 +455,15 @@ function SignupPage() {
               name="course date"
               value={courseDate}
               onChange={(event) => setCourseDate(event.target.value)}
-              min={today}
+              min={getMinCourseDate(distance)}
               max={endDate}
+              required
             />
             <button className="form-input">Etape suivante</button>
           </form>
         )}
 
+        {/* Nombre de séances par semaine */}
         {showSessionStep && (
           <form className="form-step step-seven" onSubmit={(event) => handleSubmitStep(event, step)}>
             <label htmlFor="sessions">Combien de séances souhaites tu réaliser par semaine ?</label>
@@ -444,6 +485,7 @@ function SignupPage() {
           </form>
         )}
 
+        {/* Jours où l'utilisateur peut courir */}
         {showAvailableDaysStep && (
           <form className="form-step step-height" onSubmit={(event) => handleSubmitStep(event, step)}>
             <label>Les jours ou tu souhaites courir ?</label>
@@ -522,6 +564,7 @@ function SignupPage() {
           </form>
         )}
 
+        {/* Jour de la sortie longue (dernière étape : enregistre tout) */}
         {showLongRunDay && (
           <form className="form-step step-nine" onSubmit={(event) => handleSubmitFinalStep(event, step)}>
             <label>As tu une préférence de jour pour un run long</label>
@@ -550,6 +593,7 @@ function SignupPage() {
           </form>
         )}
 
+        {/* Écran de fin */}
         {showFinalStep && (
           <div className="form-step step-success">
             <h3>Inscription terminée !</h3>
@@ -558,6 +602,8 @@ function SignupPage() {
           </div>
         )}
       </div>
+      {/* Message d'erreur commun à toutes les étapes (hors de la bande qui défile, donc toujours visible) */}
+      {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
 }

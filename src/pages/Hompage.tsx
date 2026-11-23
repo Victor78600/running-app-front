@@ -1,3 +1,4 @@
+// Page d'accueil (/) : message différent selon que l'utilisateur est connecté ou non.
 import { useAuth } from "../context/AuthContext";
 import { Link } from "react-router-dom";
 

@@ -1,9 +1,39 @@
+/* Styles du calendrier de la page profil (généré par TrainingApp) */
+
+/* Les 7 jours d'une semaine, côte à côte */
 .calendarWeeks{
     display: flex;
     width: 100%;
-    margin-bottom: 30px;
 }
 
+/* Un jour du calendrier */
 .calendarDay{
     margin: 0 auto;
+}
+
+/* Calendrier horizontal : une semaine par page, on glisse pour changer */
+.calendarSlider{
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin-bottom: 30px;
+}
+.calendarSlider::-webkit-scrollbar{ display: none; }
+.calendarSlide{
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+}
+.calendarSlide .calendarDay{
+    flex: 1;
+    min-width: 0;
+}
+.calendarWeekHeader{
+    text-align: center;
+    font-size: 13px;
+    color: #B0B0B0;
+}
+.calendarNav{
+    display: flex;
+    justify-content: space-between;
 }

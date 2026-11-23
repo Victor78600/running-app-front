@@ -1,3 +1,5 @@
+// Barre de navigation en haut de toutes les pages (voir Layout.tsx) :
+// bouton Home, titre au centre, et liens différents selon la connexion.
 import { Link, NavLink } from "react-router-dom";
 import "./Navbar.css";
 import { useAuth } from "./../../context/AuthContext";
@@ -7,6 +9,7 @@ function Navbar() {
   const { isLoggedIn, authenticateUser, user } = useAuth();
   const navigate = useNavigate();
 
+  // Déconnexion : on supprime le token, puis authenticateUser remet l'utilisateur à null
   const handleLogout = () => {
     localStorage.removeItem("authToken");
     authenticateUser();
@@ -31,6 +34,7 @@ function Navbar() {
       </nav>
       {isLoggedIn ? (
         <>
+          {/* Connecté : le titre mène au profil, bouton de déconnexion */}
           <Link to={user ? `/${user._id}` : "/"}>
             <p className="title">{title}</p>
           </Link>
@@ -46,6 +50,7 @@ function Navbar() {
         </>
       ) : (
         <>
+          {/* Non connecté : liens vers la connexion et l'inscription */}
           <Link to="/">
             <p className="title">{title}</p>
           </Link>
