@@ -1,85 +1,19 @@
-/* Styles de la barre de navigation */
-
-/* Palette de couleurs réutilisable via var(--nom) */
-:root {
-  --beige: rgb(237, 230, 227);
-  --black: rgb(54, 56, 46);
-  --red: rgb(240, 100, 73);
-  --blue: rgb(91, 195, 235);
+/* Barre de navigation : logo à gauche, actions à droite (même disposition sur mobile et ordinateur) */
+.Navbar{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #0F0F0F;
+    border-bottom: 1px solid #1E1E1E;
 }
-
-/* Barre : bouton Home à gauche, titre au centre, liens à droite */
-.Navbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background-color: var(--black); /* Change the background color as needed */
-  color: var(--beige); /* Change the text color as needed */
-  padding: 10px 20px;
-}
-
-.NavButton {
-  background-color: var(--black); /* Change the background color as needed */
-  color: white; /* Change the text color as needed */
-  /* padding: 14px 20px; */
-  text-decoration: none;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-#homeButton {
-  margin-top: 6px;
-}
-
-/* Classe non utilisée actuellement */
-.MyProfile {
-  display: flex;
-  gap: 10px;
-}
-
-nav ul {
-  list-style: none;
-  display: flex;
-  gap: 20px;
-}
-
-nav ul li {
-  margin: 0;
-}
-
-/* Titre « Hello prénom » centré dans la barre */
-.title {
-  color: white;
-  text-decoration: none;
-  position: absolute;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-}
-
-nav ul li a {
-  text-decoration: none;
-  color: white; /* Change the link color as needed */
-  font-weight: bold;
-}
-
-nav ul li a:hover {
-  text-decoration: underline;
-}
-
-/* Paragraphes de la barre de navigation */
-.Navbar p {
-  font-size: 1.5rem; /* Change the font size as needed */
-  margin: 0;
-}
-
-.Navbar button:hover {
-  background-color: #777; /* Change the button hover background color as needed */
-}
-
-/* Petits écrans */
-@media screen and (max-width: 800px) {
-  #homeButton {
-    margin-left: -50px;
-  }
-}
+.navBrand{ color: #F0F0F0; font-weight: 700; font-size: 17px; white-space: nowrap; }
+.navBrand:hover{ color: #F0F0F0; }
+/* Actions : un prénom trop long est coupé par « … » pour garder le bouton visible */
+.navActions{ display: flex; align-items: center; gap: 12px; min-width: 0; }
+.navUser{ color: #B0B0B0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.navLink{ color: #F0F0F0; font-size: 14px; white-space: nowrap; }
+.navLinkPrimary{ background: #3B82F6; color: #fff; padding: 6px 12px; border-radius: 8px; }
+.navLinkPrimary:hover{ color: #fff; background: #2563EB; }
+.navButton{ padding: 6px 12px; font-size: 14px; background: #1E1E1E; color: #F0F0F0; white-space: nowrap; }

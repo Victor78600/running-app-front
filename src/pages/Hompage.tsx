@@ -1,25 +1,23 @@
-// Page d'accueil (/) : message différent selon que l'utilisateur est connecté ou non.
+// Page d'accueil (/) : présentation pour les visiteurs ; un utilisateur connecté est renvoyé vers son plan.
 import { useAuth } from "../context/AuthContext";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 
 function HomePage() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user } = useAuth();
+
+  // Connecté : l'accueil, c'est son plan
+  if (isLoggedIn && user?._id) return <Navigate to={`/${user._id}`} replace />;
 
   return (
-    <>
-      {isLoggedIn ? (
-        <>
-          <h1>Page d'acceuil de l'utilisateur</h1>
-          <p>Les différents plannings et activités de l'utilisateur</p>
-        </>
-      ) : (
-        <>
-          <h1>App de running</h1>
-          <p>Créer ton planning adapté à ton niveau</p>
-          <Link to="/login">Connectez-vous</Link>
-        </>
-      )}
-    </>
+    <main className="page" style={{ textAlign: "center", marginTop: 48 }}>
+      <p style={{ fontSize: 48, margin: 0 }}>🏃</p>
+      <h1 className="pageTitle">Ton plan de course, adapté à toi</h1>
+      <p className="pageSubtitle">
+        5 km, 10 km, semi ou marathon : un plan basé sur ta VMA, tes jours disponibles et ton objectif.
+      </p>
+      <Link to="/signup" className="btnPrimary" style={{ display: "block", marginBottom: 10 }}>Créer mon plan</Link>
+      <Link to="/login" className="textLink">J'ai déjà un compte</Link>
+    </main>
   );
 }
 

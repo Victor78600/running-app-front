@@ -6,15 +6,21 @@ import myApi, { User } from "./../service/Service.ts";
 import { useNavigate, useParams, Navigate } from "react-router-dom";
 import { useAuth } from "./../context/AuthContext";
 import { checkCourseDate } from "../utils/trainingDates";
-import { levelFromVma, targetTimeFromVma, vmaFromTargetTime } from "../utils/vma";
+import DurationInput from "../components/DurationInput";
+import CourseDateHint from "../components/CourseDateHint";
+import { levelFromVma, targetTimeFromVma, vmaFromDemiCooper, vmaFromTargetTime } from "../utils/vma";
+
+// Choix proposés sous forme de pastilles
+const DISTANCES = [{ value: 5, label: "5 km" }, { value: 10, label: "10 km" }, { value: 21, label: "Semi" }, { value: 42, label: "Marathon" }];
+const WEEK = [["lundi", "Lun"], ["mardi", "Mar"], ["mercredi", "Mer"], ["jeudi", "Jeu"], ["vendredi", "Ven"], ["samedi", "Sam"], ["dimanche", "Dim"]];
 
 function EditPreferences() {
   const { user, setUser } = useAuth();
   // Champs texte lus seulement à l'envoi (useRef) ; boutons et cases à cocher suivis en direct (useState)
   const [distanceInput, setDistance] = useState<number | null>(() => user?.distance ?? null);
   const levelInput = useRef<HTMLSelectElement>(null);
-  const targetTimeInput = useRef<HTMLInputElement>(null);
-  const courseDateInput = useRef<HTMLInputElement>(null);
+  const [targetTimeValue, setTargetTimeValue] = useState(() => user?.targetTime ?? "");
+  const [courseDateValue, setCourseDateValue] = useState(() => user?.courseDate ?? "");
   const sessionsPerWeekInput = useRef<HTMLSelectElement>(null);
   const [availableDaysInput, setAvailableDays] = useState<string[]>(
     () => user?.availableDays ?? [],
@@ -47,8 +53,8 @@ function EditPreferences() {
     event.preventDefault();
     const distance = distanceInput ?? user?.distance;
     let level = levelInput.current?.value || "";
-    let targetTime = targetTimeInput.current?.value || "";
-    const courseDate = courseDateInput.current?.value || "";
+    let targetTime = targetTimeValue;
+    const courseDate = courseDateValue;
     // On ne contrôle le minimum que si la date ou la distance change : à l'approche
     // de la course, la date enregistrée devient forcément « trop proche ».
     const dateChanged = courseDate !== (user?.courseDate ?? "") || Number(distance) !== Number(user?.distance);
@@ -69,7 +75,7 @@ function EditPreferences() {
       setError("Le jour de la sortie longue doit faire partie des jours où tu peux courir.");
       return;
     }
-    let vmaDirect = vmaDirectInput.current?.value || "";
+    let vmaDirect = (vmaDirectInput.current?.value || "").replace(",", ".");   // « 14,1 » accepté
     const vmaEditedByHand = vmaDirect !== String(user?.vmaDirect ?? "");
     const timeEditedByHand = targetTime !== (user?.targetTime ?? "");
     const distanceChanged = Number(distance) !== Number(user?.distance);
@@ -83,7 +89,8 @@ function EditPreferences() {
     const demiCooperDistance = (demiCooperDistanceInput.current?.value || "").replace(",", ".");
     const demiCooperChanged = Number(demiCooperDistance) !== Number(user?.demiCooperDistance ?? 0);
     if (Number(demiCooperDistance) > 0 && demiCooperChanged && !vmaEditedByHand) {
-      vmaDirect = String(Math.round(Number(demiCooperDistance) * 100) / 10);
+      const vma = vmaFromDemiCooper(Number(demiCooperDistance));
+      if (vma) vmaDirect = String(vma);
     }
     // 3. VMA modifiée (à la main ou par le demi-Cooper) ou distance changée, temps non modifié :
     //    le temps objectif est recalculé à partir de la VMA
@@ -129,6 +136,10 @@ function EditPreferences() {
   //delete user button
   // Supprime le compte, déconnecte l'utilisateur et revient à l'accueil
   const handleDelete = async () => {
+    // Suppression définitive : on demande confirmation (un clic par erreur effaçait tout)
+    if (!window.confirm("Supprimer définitivement ton compte et ton plan d'entraînement ? Cette action est irréversible.")) {
+      return;
+    }
     try {
       if (!user?._id) {
         throw new Error("User ID is  to delete profile.");
@@ -152,262 +163,97 @@ function EditPreferences() {
   }
 
   return (
-    <div>
-      <h1>Edit preferences</h1>
+    <main className="page">
+      <button type="button" className="textLink backLink" onClick={() => navigate(-1)}>← Retour</button>
+      <h1 className="pageTitle">Mes préférences</h1>
+      <p className="pageSubtitle">Le plan, les allures et le niveau sont recalculés à l'enregistrement.</p>
       {isMe && (
-        <div className="FormPages">
-          <h2>Update your profile</h2>
-          <form className="Form" onSubmit={handleUpdateProfile}>
-            {/* Distance de course (5, 10, 21 ou 42 km) */}
-            <div className="distance">
-              <h3>Distance</h3>
-
-              <button
-                type="button"
-                className={`form-input ${distanceInput === 5 ? "selected" : ""}`}
-                onClick={() => setDistance(5)}
-              >
-                5K
-              </button>
-              <button
-                type="button"
-                className={`form-input ${distanceInput === 10 ? "selected" : ""}`}
-                onClick={() => setDistance(10)}
-              >
-                10K
-              </button>
-              <button
-                type="button"
-                className={`form-input ${distanceInput === 21 ? "selected" : ""}`}
-                onClick={() => setDistance(21)}
-              >
-                21K
-              </button>
-              <button
-                type="button"
-                className={`form-input ${distanceInput === 42 ? "selected" : ""}`}
-                onClick={() => setDistance(42)}
-              >
-                42K
-              </button>
+        <>
+          <form onSubmit={handleUpdateProfile}>
+            <h2 className="sectionTitle">Objectif</h2>
+            <div className="field">
+              <span className="fieldLabel">Distance</span>
+              <div className="chips">
+                {DISTANCES.map((d) => (
+                  <button key={d.value} type="button" aria-pressed={distanceInput === d.value}
+                    className={`chip ${distanceInput === d.value ? "selected" : ""}`} onClick={() => setDistance(d.value)}>
+                    {d.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            {/* Niveau 1 à 3 (recalculé automatiquement si la VMA change) */}
-            <div className="FormElement">
-              <label htmlFor="level">Niveau</label>
-              <select id="level" name="level" defaultValue={user?.level ?? ""} ref={levelInput}>
+            <div className="field">
+              <label htmlFor="targetTime" className="fieldLabel">Temps visé</label>
+              <DurationInput id="targetTime" value={targetTimeValue} onChange={setTargetTimeValue} />
+            </div>
+            <div className="field">
+              <label htmlFor="courseDate" className="fieldLabel">Date de la course (vide si pas de course prévue)</label>
+              <input type="date" id="courseDate" className="textInput" value={courseDateValue} onChange={(event) => setCourseDateValue(event.target.value)} />
+              <CourseDateHint courseDate={courseDateValue} distance={distanceInput} />
+            </div>
+
+            <h2 className="sectionTitle">Ma semaine</h2>
+            <div className="field">
+              <label htmlFor="sessionsPerWeek" className="fieldLabel">Séances par semaine</label>
+              <select id="sessionsPerWeek" className="textInput" defaultValue={user?.sessionsPerWeek ?? ""} ref={sessionsPerWeekInput}>
+                <option value="">—</option>
+                {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </div>
+            <div className="field">
+              <span className="fieldLabel">Jours où je peux courir</span>
+              <div className="chips">
+                {WEEK.map(([day, label]) => (
+                  <button key={day} type="button" aria-pressed={availableDaysInput.includes(day)}
+                    className={`chip ${availableDaysInput.includes(day) ? "selected" : ""}`} onClick={() => toggleDay(day)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="field">
+              <span className="fieldLabel">Jour de la sortie longue</span>
+              <div className="chips">
+                {WEEK.map(([day, label]) => (
+                  <button key={day} type="button" aria-pressed={longRunDayInput === day}
+                    className={`chip ${longRunDayInput === day ? "selected" : ""}`} onClick={() => setLongRunDay(day)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <h2 className="sectionTitle">Ma forme</h2>
+            <div className="field">
+              <label htmlFor="vmaDirect" className="fieldLabel">VMA (km/h)</label>
+              <input type="text" inputMode="decimal" id="vmaDirect" className="textInput" defaultValue={user?.vmaDirect} ref={vmaDirectInput} />
+            </div>
+            <div className="field">
+              <label htmlFor="demiCooperDistance" className="fieldLabel">Test demi-Cooper : km parcourus en 6 min</label>
+              <input type="text" inputMode="decimal" id="demiCooperDistance" className="textInput" defaultValue={user?.demiCooperDistance} ref={demiCooperDistanceInput} />
+            </div>
+            <div className="field">
+              <label htmlFor="level" className="fieldLabel">Niveau (recalculé si la VMA change)</label>
+              <select id="level" className="textInput" defaultValue={user?.level ?? ""} ref={levelInput}>
                 <option value="">—</option>
                 <option value="1">Débutant</option>
                 <option value="2">Intermédiaire</option>
                 <option value="3">Avancé</option>
               </select>
             </div>
-            {/* Temps visé : s'il change, la VMA est recalculée */}
-            <div className="FormElement">
-              <label htmlFor="targetTime">TargetTime</label>
 
-              <input
-                type="time"
-                id="targetTime"
-                defaultValue={user?.targetTime}
-                ref={targetTimeInput}
-                name="targetTime"
-              ></input>
-            </div>
-            {/* Date de course : contrôlée seulement si elle change (minimum de préparation) */}
-            <div className="FormElement">
-              <label htmlFor="courseDate">Date de la course</label>
-
-              <input
-                type="date"
-                id="courseDate"
-                defaultValue={user?.courseDate}
-                ref={courseDateInput}
-                name="courseDate"
-              ></input>
-            </div>
-            {/* Jours où l'utilisateur peut courir */}
-            <div className="FormElement">
-              <label>availableDays</label>
-              <div>
-                <input
-                  type="checkbox"
-                  id="lundi"
-                  name="lundi"
-                  checked={availableDaysInput.includes("lundi")}
-                  onChange={() => toggleDay("lundi")}
-                />
-                <label htmlFor="lundi">Lundi</label>
-              </div>
-              <div>
-                <input
-                  type="checkbox"
-                  id="mardi"
-                  name="mardi"
-                  checked={availableDaysInput.includes("mardi")}
-                  onChange={() => toggleDay("mardi")}
-                />
-                <label htmlFor="mardi">Mardi</label>
-              </div>
-              <div>
-                <input
-                  type="checkbox"
-                  id="mercredi"
-                  name="mercredi"
-                  checked={availableDaysInput.includes("mercredi")}
-                  onChange={() => toggleDay("mercredi")}
-                />
-                <label htmlFor="mercredi">Mercredi</label>
-              </div>
-              <div>
-                <input
-                  type="checkbox"
-                  id="jeudi"
-                  name="jeudi"
-                  checked={availableDaysInput.includes("jeudi")}
-                  onChange={() => toggleDay("jeudi")}
-                />
-                <label htmlFor="jeudi">Jeudi</label>
-              </div>
-              <div>
-                <input
-                  type="checkbox"
-                  id="vendredi"
-                  name="vendredi"
-                  checked={availableDaysInput.includes("vendredi")}
-                  onChange={() => toggleDay("vendredi")}
-                />
-                <label htmlFor="vendredi">Vendredi</label>
-              </div>
-              <div>
-                <input
-                  type="checkbox"
-                  id="samedi"
-                  name="samedi"
-                  checked={availableDaysInput.includes("samedi")}
-                  onChange={() => toggleDay("samedi")}
-                />
-                <label htmlFor="samedi">Samedi</label>
-              </div>
-              <div>
-                <input
-                  type="checkbox"
-                  id="dimanche"
-                  name="dimanche"
-                  checked={availableDaysInput.includes("dimanche")}
-                  onChange={() => toggleDay("dimanche")}
-                />
-                <label htmlFor="dimanche">Dimanche</label>
-              </div>
-            </div>
-            {/* Nombre de séances par semaine */}
-            <div className="FormElement">
-              <label htmlFor="sessionsPerWeek">Séances par semaine</label>
-              <select id="sessionsPerWeek" name="sessionsPerWeek" defaultValue={user?.sessionsPerWeek ?? ""} ref={sessionsPerWeekInput}>
-                <option value="">—</option>
-                {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </div>
-            {/* Jour de la sortie longue */}
-            <div className="FormElement">
-              <label>LongRunDay</label>
-              <button
-                type="button"
-                className={`form-input ${longRunDayInput === "lundi" ? "selected" : ""}`}
-                onClick={() => setLongRunDay("lundi")}
-              >
-                Lundi
-              </button>
-              <button
-                type="button"
-                className={`form-input ${longRunDayInput === "mardi" ? "selected" : ""}`}
-                onClick={() => setLongRunDay("mardi")}
-              >
-                Mardi
-              </button>
-              <button
-                type="button"
-                className={`form-input ${longRunDayInput === "mercredi" ? "selected" : ""}`}
-                onClick={() => setLongRunDay("mercredi")}
-              >
-                Mercredi
-              </button>
-              <button
-                type="button"
-                className={`form-input ${longRunDayInput === "jeudi" ? "selected" : ""}`}
-                onClick={() => setLongRunDay("jeudi")}
-              >
-                Jeudi
-              </button>
-              <button
-                type="button"
-                className={`form-input ${longRunDayInput === "vendredi" ? "selected" : ""}`}
-                onClick={() => setLongRunDay("vendredi")}
-              >
-                Vendredi
-              </button>
-              <button
-                type="button"
-                className={`form-input ${longRunDayInput === "samedi" ? "selected" : ""}`}
-                onClick={() => setLongRunDay("samedi")}
-              >
-                Samedi
-              </button>
-              <button
-                type="button"
-                className={`form-input ${longRunDayInput === "dimanche" ? "selected" : ""}`}
-                onClick={() => setLongRunDay("dimanche")}
-              >
-                Dimanche
-              </button>
-            </div>
-            {/* VMA en km/h (si modifiée à la main, elle n'est pas recalculée depuis le temps visé) */}
-            <div className="FormElement">
-              <label htmlFor="vmaDirect">VmaDirect</label>
-
-              <input
-                type="text"
-                id="vmaDirect"
-                defaultValue={user?.vmaDirect}
-                ref={vmaDirectInput}
-                name="vmaDirect"
-              ></input>
-            </div>
-            {/* Distance du test demi-Cooper (enregistrée telle quelle) */}
-            <div className="FormElement">
-              <label htmlFor="demiCooperDistance">Test demi-Cooper : km parcourus en 6 min</label>
-
-              <input
-                type="text"
-                id="demiCooperDistance"
-                defaultValue={user?.demiCooperDistance}
-                ref={demiCooperDistanceInput}
-                name="demiCooperDistance"
-              ></input>
-            </div>
-            {/* Message d'erreur et bouton d'enregistrement */}
-            <div className="FormElement">
-              {error && <p className="error" role="alert">{error}</p>}
-              <button type="submit">Edit Profile</button>
-            </div>
-            {/* Suppression du compte */}
-            <div className="FormElement">
-              <button type="button" onClick={handleDelete}>
-                Delete Profile
-              </button>
-            </div>
+            <button type="submit" className="btnPrimary">Enregistrer</button>
+            {error && <p className="formError" role="alert">{error}</p>}
           </form>
-          {/* Retour à la page précédente sans enregistrer */}
-          <button
-            id="BackButton"
-            onClick={() => {
-              navigate(-1);
-            }}
-          >
-            Back
-          </button>
-        </div>
+
+          {/* Zone séparée : suppression du compte (avec confirmation) */}
+          <section className="dangerZone">
+            <h2 className="sectionTitle">Compte</h2>
+            <button type="button" className="btnDanger" onClick={handleDelete}>Supprimer mon compte</button>
+          </section>
+        </>
       )}
-    </div>
+    </main>
   );
 }
 

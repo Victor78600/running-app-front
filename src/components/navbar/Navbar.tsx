@@ -1,13 +1,11 @@
 // Barre de navigation en haut de toutes les pages (voir Layout.tsx) :
-// bouton Home, titre au centre, et liens différents selon la connexion.
+// logo à gauche (accueil, ou profil si connecté), actions à droite selon la connexion.
 import { Link, NavLink } from "react-router-dom";
 import "./Navbar.css";
 import { useAuth } from "./../../context/AuthContext";
-import { useNavigate } from "react-router-dom";
 
 function Navbar() {
   const { isLoggedIn, authenticateUser, user } = useAuth();
-  const navigate = useNavigate();
 
   // Déconnexion : on supprime le token, puis authenticateUser remet l'utilisateur à null
   const handleLogout = () => {
@@ -15,58 +13,24 @@ function Navbar() {
     authenticateUser();
   };
 
-  const title = user ? `Hello ${user.firstname}` : "RunApp";
-
-  const handleHomeButton = () => {
-    navigate("/");
-  };
-
   return (
-    <div className="Navbar">
-      <nav>
-        <ul>
-          <li>
-            <button id="homeButton" className="NavButton" onClick={handleHomeButton}>
-              Home
-            </button>
-          </li>
-        </ul>
+    <header className="Navbar">
+      {/* Logo : accueil, ou profil si connecté */}
+      <Link to={isLoggedIn && user ? `/${user._id}` : "/"} className="navBrand">🏃 RunApp</Link>
+      <nav className="navActions">
+        {isLoggedIn ? (
+          <>
+            {user && <span className="navUser">{user.firstname}</span>}
+            <button type="button" className="navButton" onClick={handleLogout}>Déconnexion</button>
+          </>
+        ) : (
+          <>
+            <NavLink to="/login" className="navLink">Connexion</NavLink>
+            <NavLink to="/signup" className="navLink navLinkPrimary">Inscription</NavLink>
+          </>
+        )}
       </nav>
-      {isLoggedIn ? (
-        <>
-          {/* Connecté : le titre mène au profil, bouton de déconnexion */}
-          <Link to={user ? `/${user._id}` : "/"}>
-            <p className="title">{title}</p>
-          </Link>
-          <nav>
-            <ul>
-              <li>
-                <button className="NavButton" onClick={handleLogout}>
-                  Logout
-                </button>
-              </li>
-            </ul>
-          </nav>
-        </>
-      ) : (
-        <>
-          {/* Non connecté : liens vers la connexion et l'inscription */}
-          <Link to="/">
-            <p className="title">{title}</p>
-          </Link>
-          <nav>
-            <ul>
-              <li>
-                <NavLink to="/login">Login</NavLink>
-              </li>
-              <li>
-                <NavLink to="/signup">Signup</NavLink>
-              </li>
-            </ul>
-          </nav>
-        </>
-      )}
-    </div>
+    </header>
   );
 }
 

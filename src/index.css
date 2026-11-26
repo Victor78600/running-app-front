@@ -7,9 +7,9 @@
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
+  color-scheme: dark;                       /* un seul thème : sombre, comme le plan */
   color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  background-color: #0F0F0F;                /* même fond que le plan */
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -56,41 +56,47 @@ button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
 }
 
-/* Couleurs si le système de l'utilisateur est en thème clair */
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
+/* ── Pages et formulaires (thème sombre, mobile d'abord) ───────────────── */
+.page{ width: calc(100% - 32px); max-width: 480px; margin: 24px auto; color: #F0F0F0; }
+.pageTitle{ font-size: 24px; font-weight: 700; margin: 0 0 6px; line-height: 1.2; }
+.pageSubtitle{ color: #B0B0B0; margin: 0 0 20px; }
+.field{ display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.fieldLabel{ font-size: 13px; color: #B0B0B0; }
+.textInput{
+    width: 100%; box-sizing: border-box; padding: 10px 12px;
+    font-size: 16px;                 /* 16 px : évite le zoom automatique sur iPhone */
+    color: #F0F0F0; background: #141414; border: 1px solid #2A2A2A; border-radius: 8px;
 }
+.textInput:focus{ outline: none; border-color: #3B82F6; }
+.chips{ display: flex; flex-wrap: wrap; gap: 8px; }
+.chip{ padding: 8px 14px; font-size: 14px; color: #F0F0F0; background: #141414; border: 1px solid #2A2A2A; border-radius: 999px; }
+.chip.selected{ background: #3B82F6; border-color: #3B82F6; color: #fff; }
+.btnPrimary{ width: 100%; padding: 12px; font-size: 16px; font-weight: 600; color: #fff; background: #3B82F6; border-radius: 8px; }
+.btnPrimary:hover{ background: #2563EB; }
+.btnDanger{ width: 100%; padding: 12px; font-size: 15px; color: #EF4444; background: transparent; border: 1px solid #EF444455; border-radius: 8px; }
+.formError{ margin: 10px 0 0; color: #EF4444; font-size: 14px; }
+.errorBanner{ margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: #EF444418; }
+.textLink{ color: #3B82F6; }
+.sectionTitle{ font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #888; margin: 24px 0 10px; }
+.dangerZone{ margin-top: 32px; padding-top: 8px; border-top: 1px solid #1E1E1E; }
+.backLink{ background: none; border: none; padding: 0; margin-bottom: 12px; font-size: 14px; }
+/* Inscription : en-tête (retour + progression) et grands boutons de choix */
+.signupHeader{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.signupProgress{ font-size: 13px; color: #888; }
+.optionList{ display: flex; flex-direction: column; gap: 10px; }
+.optionButton{ width: 100%; padding: 16px; font-size: 16px; text-align: left; color: #F0F0F0; background: #141414; border: 1px solid #2A2A2A; border-radius: 10px; }
+.optionButton.selected{ border-color: #3B82F6; background: #3B82F622; }
+.chipLarge{ min-width: 52px; padding: 12px 14px; font-size: 16px; }
 
-/* Boutons de choix et champs des formulaires (inscription et préférences) */
-.form-input {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid #ccc;
-  background: #fff;
-  color: #222;
-  padding: 10px 14px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-}
-
-/* Choix sélectionné : en bleu */
-.form-input.selected,
-button.form-input.selected {
-  background: #1d4ed8;
-  color: #fff;
-  border-color: #1d4ed8;
-}
-
-button.form-input:hover {
-  background: #e5e7eb;
-}
+/* Champs date et durée : hauteur tactile, chiffres alignés, calendrier natif en thème sombre */
+.textInput{ min-height: 44px; color-scheme: dark; font-variant-numeric: tabular-nums; }
+.textInput::-webkit-date-and-time-value{ text-align: left; }            /* iPhone : date alignée à gauche */
+.textInput::-webkit-calendar-picker-indicator{ opacity: 0.7; cursor: pointer; }
+.fieldHint{ margin: 0; font-size: 13px; color: #888; }
+.fieldHint::first-letter{ text-transform: uppercase; }
+/* Durée : deux petites cases en grands chiffres (heures, minutes) */
+.durationInput{ display: flex; align-items: center; gap: 8px; }
+.durationPart{ width: 72px; text-align: center; font-size: 20px; }
+.durationUnit{ color: #B0B0B0; }
+.durationPart::placeholder{ color: #444; }
+.signupHeader .backLink{ margin-bottom: 0; }

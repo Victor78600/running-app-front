@@ -1,39 +1,148 @@
+/* Carte « Mon objectif » en haut du profil */
+.goalCard{
+    width: calc(100% - 32px);      /* 16 px de marge de chaque côté sur mobile */
+    max-width: 920px;
+    margin: 16px auto;
+    padding: 16px;
+    box-sizing: border-box;
+    background: #141414;
+    border: 1px solid #2A2A2A;
+    border-radius: 12px;
+    color: #F0F0F0;
+    text-align: left;
+}
+.goalCard p{ margin: 0; }
+.goalCardHeader{ display: flex; justify-content: space-between; align-items: center; }
+.goalCardLabel{ font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.1em; }
+.goalCardEdit{ padding: 4px 12px; font-size: 13px; }
+.goalCardTitle{ margin-top: 6px !important; font-size: 20px; font-weight: 600; }
+.goalCardDate{ margin-top: 2px !important; font-size: 13px; color: #B0B0B0; }
+.goalCardDate::first-letter{ text-transform: uppercase; }
+/* Trois chiffres clés côte à côte, les uns sous les autres sur très petit écran */
+.goalCardStats{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.goalCardStats > div{ background: #1E1E1E; border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.goalStatLabel{ font-size: 11px; color: #888; }
+.goalStatValue{ font-size: 15px; font-weight: 600; hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 400px){ .goalStatValue{ font-size: 14px; } }
+.goalStatSub{ font-size: 11px; color: #B0B0B0; }
+@media (max-width: 359px){ .goalCardStats{ grid-template-columns: 1fr; } }
+
 /* Styles du calendrier de la page profil (généré par TrainingApp) */
 
-/* Les 7 jours d'une semaine, côte à côte */
-.calendarWeeks{
+/* Bloc du calendrier : marges sur les côtés, largeur limitée sur grand écran */
+.calendarSection{
+    max-width: 920px;
+    margin: 0 auto 30px;
+    padding: 0 16px;
+    box-sizing: border-box;
+}
+
+/* Flèches semaine précédente / suivante */
+.calendarNav{
     display: flex;
-    width: 100%;
+    justify-content: space-between;
+    margin-top: 12px;
 }
+.calendarNav button{ padding: 6px 14px; font-size: 13px; background: transparent; border: 1px solid #2A2A2A; color: #B0B0B0; }
 
-/* Un jour du calendrier */
-.calendarDay{
-    margin: 0 auto;
-}
-
-/* Calendrier horizontal : une semaine par page, on glisse pour changer */
+/* Une semaine par page, on glisse pour changer */
 .calendarSlider{
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
-    margin-bottom: 30px;
 }
 .calendarSlider::-webkit-scrollbar{ display: none; }
 .calendarSlide{
     flex: 0 0 100%;
     scroll-snap-align: start;
 }
-.calendarSlide .calendarDay{
-    flex: 1;
-    min-width: 0;
-}
 .calendarWeekHeader{
     text-align: center;
     font-size: 13px;
     color: #B0B0B0;
+    margin: 6px 0 10px;
 }
-.calendarNav{
+
+/* Bandeau des 7 jours : colonnes égales, tient sur un écran de téléphone */
+.calendarStrip{
     display: flex;
-    justify-content: space-between;
+    gap: 4px;
+}
+.stripDay{
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 0;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #B0B0B0;
+    cursor: pointer;
+}
+.stripDay.today{ border-color: #3B82F6; }
+.stripDay.selected{ background: #1E1E1E; color: #F0F0F0; }
+.stripDay.previous{ opacity: 0.5; }
+.stripDayName{ font-size: 12px; }
+.stripDayDate{ font-size: 16px; font-weight: 600; }
+/* Pastille : couleur du type de séance (transparente les jours de repos) */
+.stripDot{
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+/* Carte du jour sélectionné */
+.dayCard{
+    margin-top: 12px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #141414;
+    border-left: 4px solid #2A2A2A;
+    color: #F0F0F0;
+    text-align: left;
+}
+.dayCard p{ margin: 0; }
+.dayCardDate{ font-size: 12px; color: #888; text-transform: capitalize; }
+.dayCardType{ margin-top: 4px !important; font-size: 15px; font-weight: 600; }
+.dayCardDetail{ margin-top: 6px !important; font-size: 14px; line-height: 1.4; }
+.dayCardDuration{ margin-top: 4px !important; font-size: 12px; color: #888; }
+.dayCardPaces{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dayCardPace{ background: #1E1E1E; border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+
+/* Séances de la semaine, sous la carte du jour */
+.weekList{ margin-top: 16px; }
+.weekListTitle{ margin: 0 0 6px; font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.08em; }
+.weekListRow{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: #111;
+    color: #F0F0F0;
+    text-align: left;
+    font-size: 13px;
+    cursor: pointer;
+}
+.weekListRow.selected{ background: #1E1E1E; border-color: #2A2A2A; }
+.weekListDay{ flex: 0 0 52px; color: #B0B0B0; text-transform: capitalize; }
+.weekListType{ flex: 0 0 auto; font-weight: 600; }
+/* Détail sur une seule ligne, coupé par « … » (le détail complet est dans la carte du jour) */
+.weekListDetail{ flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #B0B0B0; }
+/* Très petit écran : on masque le détail, le type de séance suffit */
+@media (max-width: 360px){ .weekListDetail{ display: none; } }
+
+/* Grand écran : colonnes et textes un peu plus grands */
+@media (min-width: 768px){
+    .stripDay{ padding: 12px 0; }
+    .stripDayName{ font-size: 13px; }
+    .stripDayDate{ font-size: 18px; }
+    .dayCard{ padding: 18px 20px; }
 }

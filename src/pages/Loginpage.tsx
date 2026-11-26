@@ -2,7 +2,7 @@
 // enregistre le token reçu puis ouvre la page profil.
 import { useRef, useState } from "react";
 import myApi from "../service/Service";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import axios from "axios";
 
@@ -37,20 +37,25 @@ function LoginPage() {
   }
 
   return (
-    <form className="home-login" onSubmit={handleSubmit}>
-      <div className="login-input">
-        <label htmlFor="username">Username </label>
-        <br />
-        <input type="text" ref={usernameInput} id="username" autoComplete="off" />
-      </div>
-      <div className="login-input">
-        <label htmlFor="password">Password </label>
-        <br />
-        <input type="password" ref={passwordInput} id="password" />
-      </div>
-      <button className="login-input">Login</button>
-      <p className="error">{error}</p>
-    </form>
+    <main className="page">
+      <h1 className="pageTitle">Connexion</h1>
+      <p className="pageSubtitle">Retrouve ton plan d'entraînement.</p>
+      <form onSubmit={handleSubmit}>
+        <div className="field">
+          <label htmlFor="username" className="fieldLabel">Nom d'utilisateur</label>
+          <input type="text" ref={usernameInput} id="username" className="textInput" autoComplete="username" />
+        </div>
+        <div className="field">
+          <label htmlFor="password" className="fieldLabel">Mot de passe</label>
+          <input type="password" ref={passwordInput} id="password" className="textInput" autoComplete="current-password" />
+        </div>
+        <button type="submit" className="btnPrimary">Se connecter</button>
+        {error && <p className="formError" role="alert">{error}</p>}
+      </form>
+      <p className="pageSubtitle" style={{ marginTop: 16 }}>
+        Pas encore de compte ? <Link to="/signup" className="textLink">Inscris-toi</Link>
+      </p>
+    </main>
   );
 }
 

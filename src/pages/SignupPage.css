@@ -10,6 +10,8 @@
 /* Chaque étape occupe toute la largeur */
 .form-step{
     flex: 0 0 100%;
+    box-sizing: border-box;
+    padding: 2px;
 }
 
 /* Bande contenant toutes les étapes côte à côte, qui glisse d'une étape à l'autre */
@@ -24,9 +26,4 @@
 
 .form-slider.step3 {
   transform: translateX(-200%);
-}
-
-/* Masque un élément du formulaire d'inscription */
-.ra-hide{
-    display: none;
 }
