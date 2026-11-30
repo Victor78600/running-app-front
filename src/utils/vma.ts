@@ -4,7 +4,10 @@ export type RaceDistance = 5 | 10 | 21 | 42;
 // Part de la VMA tenue en course selon la distance, identique pour tous les niveaux.
 // Sert dans les deux sens : temps → VMA (inscription, préférences) et VMA → allure / temps de course (plan),
 // pour que l'allure cible des séances corresponde exactement au temps visé.
-export const RACE_PCT: Record<RaceDistance, number> = { 5: 0.95, 10: 0.9, 21: 0.85, 42: 0.8 };
+export const RACE_PCT: Record<RaceDistance, number> = { 5: 0.90, 10: 0.85, 21: 0.8, 42: 0.75 };
+
+// VMA maximale acceptée (même limite que le backend)
+export const MAX_VMA = 30;
 
 // Niveau déduit de la VMA : < 13 débutant, 13 à 16 intermédiaire, ≥ 16 avancé
 export const levelFromVma = (vma: number): number => (vma >= 16 ? 3 : vma >= 13 ? 2 : 1);
@@ -33,4 +36,15 @@ export const targetTimeFromVma = (distance: number, vma: number): string | null 
   if (!(distance in RACE_PCT) || !(vma > 0)) return null;
   const minutes = Math.round((distance / (vma * RACE_PCT[distance as RaceDistance])) * 60);
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+};
+
+// Message d'erreur si le temps visé est trop court pour la distance (VMA correspondante > MAX_VMA), sinon null
+const DISTANCE_LABEL: Record<RaceDistance, string> = { 5: "un 5 km", 10: "un 10 km", 21: "un semi", 42: "un marathon" };
+export const checkTargetTime = (distance: number, targetTime: string): string | null => {
+  const vma = vmaFromTargetTime(distance, targetTime);
+  if (vma === null || vma <= MAX_VMA) return null;
+  // Temps minimum, arrondi à la minute supérieure pour rester sous la VMA maximale
+  const min = Math.ceil((distance / (MAX_VMA * RACE_PCT[distance as RaceDistance])) * 60);
+  const minText = min >= 60 ? `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}` : `${min} min`;
+  return `Temps trop court pour ${DISTANCE_LABEL[distance as RaceDistance]} : ${minText} minimum.`;
 };

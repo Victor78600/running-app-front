@@ -3,9 +3,14 @@
 // 2. CALCULS VMA : conversion VMA → allures et temps de course
 // 3. ALGORITHM  : listes de séances et construction des semaines / blocs
 // 4. UI         : liste des semaines du bloc en cours + calendrier horizontal
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { RACE_PCT, targetTimeFromVma } from "../utils/vma";
 import VmaTestInput from "../components/VmaTestInput";
+import WorkoutDone from "../components/WorkoutDone";
+import ProgressSection, { type VmaPoint } from "../components/ProgressSection";
+import type { WeekProgress } from "../utils/progress";
+import { useWorkouts } from "../hooks/useWorkouts";
+import { toLocalISO } from "../utils/trainingDates";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -61,25 +66,15 @@ interface Plan {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Convertit une vitesse km/h en allure min/km formatée "Xmin Ysec"
-export const speedToPace = (speedKmh: number): string => {
+const speedToPace = (speedKmh: number): string => {
   const secsPerKm = Math.round(3600 / speedKmh);
   const mins      = Math.floor(secsPerKm / 60);
   const secs      = secsPerKm % 60;
   return `${mins}min ${String(secs).padStart(2, "0")}`;
 };
 
-// Calcule le temps pour parcourir une distance à une vitesse donnée
-export const timeForDistance = (distanceKm: number, speedKmh: number): string => {
-  const totalSecs = Math.round((distanceKm / speedKmh) * 3600);
-  const hours     = Math.floor(totalSecs / 3600);
-  const mins      = Math.floor((totalSecs % 3600) / 60);
-  const secs      = totalSecs % 60;
-  if (hours > 0) return `${hours}h${String(mins).padStart(2, "0")}min${String(secs).padStart(2, "0")}`;
-  return `${mins}min${String(secs).padStart(2, "0")}`;
-};
-
 // Génère un PaceRange à partir d'un % min et max de VMA
-export const calcPace = (vma: number, pctMin: number, pctMax: number, label: string): PaceRange => {
+const calcPace = (vma: number, pctMin: number, pctMax: number, label: string): PaceRange => {
   const sMin = vma * pctMin;
   const sMax = vma * pctMax;
   return {
@@ -100,9 +95,9 @@ const getPaces = (vma: number, type: SessionType, goal: Goal, allure?: string[])
   const racePct = RACE_PCT[goal];
   switch (type) {
     case "EF":
-      return [calcPace(vma, 0.65, 0.70, "EF (65–70% VMA)")];
+      return [calcPace(vma, 0.65, 0.70, "EF")];
     case "Footing léger":
-      return [calcPace(vma, 0.60, 0.65, "Footing léger (60–65% VMA)")];   // plus lent que l'EF : récupération
+      return [calcPace(vma, 0.60, 0.65, "Footing léger")];   // plus lent que l'EF : récupération
     case "Fractionné":
       return (allure ?? []).map((a) => {
         // "93%" → allure unique ; "90-93%" → fourchette (de la plus lente à la plus rapide)
@@ -113,7 +108,7 @@ const getPaces = (vma: number, type: SessionType, goal: Goal, allure?: string[])
       return [];   // en montée l'allure n'a pas de sens : l'intensité est décrite dans la séance
     case "Sortie longue":
     {
-      const ef = calcPace(vma, 0.65, 0.70, "EF (65–70% VMA)");
+      const ef = calcPace(vma, 0.65, 0.70, "EF");
       if (!allure?.length) return [ef];
       // Allure des blocs : distance indiquée dans la séance ("10km", "21km"…), sinon celle de l'objectif
       const blocGoal = (parseInt(allure[0]) in RACE_PCT ? parseInt(allure[0]) : goal) as Goal;
@@ -126,14 +121,6 @@ const getPaces = (vma: number, type: SessionType, goal: Goal, allure?: string[])
     default:
       return [];
   }
-};
-
-// Temps estimé pour la compétition selon la VMA
-export const getRaceTime = (vma: number, goal: Goal): string => {
-  if (!vma || vma <= 0) return "";
-  const pct = RACE_PCT[goal];
-  const dist = goal === 5 ? 5 : goal === 10 ? 10 : goal === 21 ? 21.1 : 42.195;
-  return timeForDistance(dist, vma * pct);
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -447,11 +434,11 @@ const buildLongRun = (run: LongRun, goal: Goal, level: Level, load: number, targ
 
   const name = ALLURE_NAME[run.allure ?? goal];
   const text = (p: LongRunPart) =>
-    p.kind === "EF" ? `${p.min}min EF`
+    p.kind === "EF" ? `${p.min}min échauffement`
     : p.kind === "progressif" ? `${p.min}min progressif`
     : p.kind === "allure" ? (p.faster ? `${p.min}min un peu plus vite que l'allure ${name}` : `${p.min}min allure ${name}`)
-    : p.kind === "blocs" ? `${p.reps} × ${p.min}min allure ${name} (récup ${p.recup}min EF)`
-    : `${p.mins.map((m) => `${m}min`).join(" / ")} allure ${name} (récup ${p.recup}min EF)`;
+    : p.kind === "blocs" ? `${p.reps} × ${p.min}min allure ${name} (récup ${p.recup}min récupération)`
+    : `${p.mins.map((m) => `${m}min`).join(" / ")} allure ${name} (récup ${p.recup}min récupération)`;
   const strides = run.strides ? Math.max(2, Math.round(run.strides * repsFactor)) : 0;
 
   let detail = parts.length
@@ -523,7 +510,7 @@ const buildWeekSessions = (
   const semaineCourse = mode === "course" && week === 13;
   const semaineTestVma = mode === "amelioration" && week === VMA_TEST_WEEK[level];
   const testVma      = withPaces({
-    type: "Test VMA", detail: "20min EF + demi-Cooper : 6min le plus loin possible à allure régulière + 10min retour au calme",
+    type: "Test VMA", detail: "20 min échauffement + demi-Cooper : 6min le plus loin possible à allure régulière + 10 min retour au calme",
     duration: "Note la distance (km) et saisis-la dans tes préférences pour mettre à jour tes allures",
   });
   const exercice     = semaineCourse ? rappelAllure
@@ -562,7 +549,7 @@ const buildRecoveryWeek = (level: Level, goal: Goal, sessionsPerWeek: Sessions, 
 };
 
 // Génère un bloc complet de 13 semaines (séances + notes + badges)
-export const generatePlan = (level: Level, goal: Goal, sessionsPerWeek: Sessions, vma: number, mode: PlanMode = "course", block = 1, targetMinutes?: number): Plan => ({
+const generatePlan = (level: Level, goal: Goal, sessionsPerWeek: Sessions, vma: number, mode: PlanMode = "course", block = 1, targetMinutes?: number): Plan => ({
   id      : `${mode}-${block}-${level}-${goal}-${sessionsPerWeek}-${vma}-${targetMinutes ?? ""}`,
   level, goal, sessions: sessionsPerWeek,
   weeks   : Array.from({ length: 13 }, (_, i) => {
@@ -590,7 +577,7 @@ const RACE_RECOVERY_WEEKS: Record<Goal, number> = { 5: 1, 10: 1, 21: 2, 42: 3 };
 // firstWeek = semaine de l'inscription (≤ 1) : avec une course lointaine, les semaines entre
 // l'inscription et la prépa sont des blocs de base (blocs d'amélioration démarrés à l'inscription).
 // null avant l'inscription.
-export const locateWeek = (n: number, hasRace: boolean, firstWeek = 1, goal: Goal = 10) => {
+const locateWeek = (n: number, hasRace: boolean, firstWeek = 1, goal: Goal = 10) => {
   if (n < 1) {
     if (!hasRace || n < firstWeek) return null;
     const k = n - firstWeek;                                  // 0 = semaine de l'inscription
@@ -613,7 +600,7 @@ export const locateWeek = (n: number, hasRace: boolean, firstWeek = 1, goal: Goa
 };
 
 // Combinaisons objectif / niveau / séances jugées insuffisantes
-export const getPlanWarning = (level: Level, goal: Goal, sessions: Sessions): string | null => {
+const getPlanWarning = (level: Level, goal: Goal, sessions: Sessions): string | null => {
   if (goal === 42 && sessions < 3)
     return "Moins de 3 séances par semaine, c'est trop peu pour préparer un marathon : risque élevé de blessure et de défaillance.";
   if (goal === 42 && level === "beginner" && sessions < 4)
@@ -651,27 +638,6 @@ const SESSION_ICONS: Record<SessionType, string> = {
   "Test VMA"     : "⏱️",
 };
 
-// const GOAL_LABELS: Record<Goal, string> = {
-//   "10km": "10 km", "semi": "Semi-marathon", "marathon": "Marathon",
-// };
-// const LEVEL_LABELS: Record<Level, string> = {
-//   "beginner": "Débutant", "intermediate": "Intermédiaire", "advanced": "Avancé",
-// };
-
-// const btn = (active: boolean) => ({
-//   padding: "8px 12px",
-//   background: active ? "#F0F0F0" : "transparent",
-//   color: active ? "#0F0F0F" : "#888",
-//   border: `1px solid ${active ? "#F0F0F0" : "#2A2A2A"}`,
-//   borderRadius: "6px",
-//   cursor: "pointer",
-//   fontSize: "13px",
-//   textAlign: "left" as const,
-//   fontWeight: active ? 500 : 400,
-//   transition: "all 0.15s",
-//   width: "100%",
-// });
-
 // Données de l'utilisateur nécessaires au plan (venant de GET /users/:id)
 interface TrainingAppProps {
   user?: {
@@ -686,13 +652,16 @@ interface TrainingAppProps {
     courseDate?: string;
     signupDate?: string;
     targetTime?: string;
+    vmaHistory?: VmaPoint[]; // VMA successives, pour la courbe de progression
   };
   onUserUpdated?: () => void; // appelé après la saisie d'un test VMA, pour recharger le profil
+  goalCard?: ReactNode;       // carte « Mon objectif » (ProfilPage), affichée entre le calendrier et la progression
 }
 
 // Un jour affiché dans le calendrier
 interface CalendarDay {
-  id: string;           // identifiant unique du jour (sert à la sélection)
+  id: string;
+  iso: string;          // "2026-11-27" (date locale, clé des séances faites)           // identifiant unique du jour (sert à la sélection)
   date: string;         // "5 Déc"
   dayOfMonth: number;   // 5
   dayName: string;      // "Jeudi"
@@ -793,7 +762,7 @@ const assignSessionsToDays = (sessions: Session[], availableDays: string[] = [],
 
 
 // Composant affiché sur la page profil : allures, liste des semaines du bloc en cours, calendrier
-export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
+export default function TrainingApp({ user, onUserUpdated, goalCard }: TrainingAppProps) {
   const level = inferLevel(user?.level);
   const goal = inferGoal(user?.distance);
   const sessions = inferSessions(user?.sessionsPerWeek);
@@ -939,6 +908,7 @@ export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
     const currentSlot = locateWeek(getWeekDifference(beginningDate, today) + 1, hasRace, firstWeek, goal);
     const blocNumber = currentSlot?.blocAmelioration ?? (hasRace ? 0 : 1);
     const blockTitle = currentSlot?.baseBlock ? `Base n°${currentSlot.baseBlock} (avant la prépa course)`
+                     : currentSlot?.mode === "course" && currentSlot.isRecovery ? "Récupération après la course"
                      : blocNumber === 0 ? "Prépa course" : `Bloc d'amélioration n°${blocNumber}`;
     // const referenceDate = "2026-06-14";
 
@@ -959,6 +929,7 @@ export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
         date.setHours(0, 0, 0, 0);
         return {
           id: date.toDateString(),
+          iso: toLocalISO(date),
           date: `${date.getDate()} ${months[date.getMonth()]}`,
           dayOfMonth: date.getDate(),
           dayName: days[date.getDay()],
@@ -972,6 +943,15 @@ export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
       { length: weekRange.to - weekRange.from + 1 },
       (_, i) => buildWeek(weekRange.from + i),
     );
+
+    // Séances faites sur les semaines chargées et les 8 dernières semaines (section « Ma progression ») ;
+    // on peut marquer jusqu'au dimanche de la semaine en cours
+    const PROGRESS_WEEKS = 8;
+    const { workouts, save, remove } = useWorkouts(
+      buildWeek(Math.min(weekRange.from, -(PROGRESS_WEEKS - 1)))[0].iso,
+      calendarWeeks[calendarWeeks.length - 1][6].iso,
+    );
+    const currentWeekEnd = buildWeek(0)[6].iso;
 
     // Titre d'une semaine : « Prépa course · S03 · Affûtage », « Semaine tranquille »…
     const weekLabel = (n: number) => {
@@ -988,14 +968,32 @@ export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
     };
 
     // Arrivé sur la première ou la dernière semaine chargée : on en charge 1 de plus
-    // Séance prévue un jour donné (undefined = repos ou hors plan)
+    // Jours avant l'inscription : aucune séance (l'utilisateur n'avait pas encore de plan)
+    const signupISO = user?.signupDate?.slice(0, 10);
+    // Séance prévue un jour donné (undefined = repos, hors plan ou avant l'inscription)
     const sessionOn = (day: CalendarDay) => {
+      if (signupISO && day.iso < signupISO) return undefined;
       const planWeek = getWeekAt(day.weekNumber);
       return planWeek ? sessionsByDay(planWeek)[normalizeDay(day.dayName)] : undefined;
     };
     const allDays = calendarWeeks.flat();
     const selectedDay = allDays.find((d) => d.id === (selectedDayId ?? today.toDateString())) ?? allDays.find((d) => d.isToday)!;
     const selectedSession = sessionOn(selectedDay);
+    const selectedWeekDays = calendarWeeks.find((w) => w.some((d) => d.id === selectedDay.id)) ?? [];
+
+    // Ma progression : séances prévues / faites et ressentis des 8 dernières semaines (semaine en cours en dernier)
+    const progressWeeks: WeekProgress[] = Array.from({ length: PROGRESS_WEEKS }, (_, i) => {
+      const weekDays = buildWeek(i - (PROGRESS_WEEKS - 1));
+      const plannedDays = weekDays.filter((d) => { const s = sessionOn(d); return s && s.type !== "Repos"; });
+      const doneDays = plannedDays.filter((d) => workouts[d.iso]);
+      return {
+        start: weekDays[0].iso,
+        planned: plannedDays.length,
+        done: doneDays.length,
+        feelings: doneDays.map((d) => workouts[d.iso].feeling).filter((f): f is number => !!f),
+        isCurrent: i === PROGRESS_WEEKS - 1,
+      };
+    });
 
     const loadMoreWeeksIfAtEdge = () => {
       const el = sliderRef.current;
@@ -1042,7 +1040,10 @@ export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
           >
             <span className="stripDayName">{day.dayName.slice(0, 1)}</span>
             <span className="stripDayDate">{day.dayOfMonth}</span>
-            <span className="stripDot" style={{ background: session ? SESSION_COLORS[session.type] : "transparent" }} />
+            {/* Pastille de la séance, remplacée par une coche de la même couleur une fois faite */}
+            {session && workouts[day.iso]
+              ? <span className="stripCheck" style={{ color: SESSION_COLORS[session.type] }}>✓</span>
+              : <span className="stripDot" style={{ background: session ? SESSION_COLORS[session.type] : "transparent" }} />}
           </button>
         );
       });
@@ -1112,6 +1113,15 @@ export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
                 {selectedSession.type === "Test VMA" && (selectedDay.isToday || selectedDay.isPast) && user?._id && onUserUpdated && (
                   <VmaTestInput userId={user._id} distance={Number(user.distance) || undefined} onSaved={onUserUpdated} />
                 )}
+                {/* Séance faite : marquage (jusqu'au dimanche de la semaine en cours) et ressenti */}
+                {selectedSession.type !== "Repos" && (
+                  <WorkoutDone
+                    done={workouts[selectedDay.iso]}
+                    canMark={selectedDay.iso <= currentWeekEnd}
+                    onMark={(feeling) => save(selectedDay.iso, selectedSession.type, feeling)}
+                    onRemove={() => remove(selectedDay.iso)}
+                  />
+                )}
               </>
             ) : (
               <p className="dayCardDetail" style={{ color: "#777" }}>
@@ -1122,8 +1132,11 @@ export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
 
           {/* Séances de la semaine affichée : une ligne par jour d'entraînement (clic = afficher ce jour) */}
           <div className="weekList">
-            <p className="weekListTitle">Séances de la semaine</p>
-            {(calendarWeeks.find((w) => w.some((d) => d.id === selectedDay.id)) ?? []).map((day) => {
+            {/* Titre avec le nombre de séances faites dans la semaine affichée */}
+            <p className="weekListTitle">
+              Séances de la semaine · {selectedWeekDays.filter((d) => sessionOn(d) && workouts[d.iso]).length}/{selectedWeekDays.filter((d) => sessionOn(d) && sessionOn(d)!.type !== "Repos").length} faites
+            </p>
+            {selectedWeekDays.map((day) => {
               const session = sessionOn(day);
               if (!session) return null;
               return (
@@ -1136,11 +1149,16 @@ export default function TrainingApp({ user, onUserUpdated }: TrainingAppProps) {
                   <span className="stripDot" style={{ background: SESSION_COLORS[session.type] }} />
                   <span className="weekListDay">{day.dayName.slice(0, 3)} {day.dayOfMonth}</span>
                   <span className="weekListType" style={{ color: SESSION_COLORS[session.type] }}>{session.type}</span>
+                  {workouts[day.iso] && <span className="weekListCheck" aria-label="faite">✓</span>}
                   <span className="weekListDetail">{session.type === "EF" ? session.duration : session.detail}</span>
                 </button>
               );
             })}
           </div>
+          {/* Mon objectif (fourni par ProfilPage), puis ma progression */}
+          {goalCard}
+          {/* Ma progression : régularité des 8 dernières semaines et chiffres clés */}
+          <ProgressSection weeks={progressWeeks} vmaHistory={user?.vmaHistory} />
           {/* Avertissement et allures de référence : mêmes marges que la carte du jour (gérées par la section) */}
           <div style={{ marginTop: "16px" }}>
 

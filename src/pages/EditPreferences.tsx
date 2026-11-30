@@ -1,6 +1,7 @@
 // Page « Edit preferences » (/:id/edit) : modifier son objectif et ses préférences d'entraînement,
 // ou supprimer son compte. Les champs sont pré-remplis avec les valeurs actuelles.
 import { useRef, FormEvent, useState, useEffect } from "react";
+import axios from "axios";
 // import { useAuth } from "../context/AuthContext.jsx";
 import myApi, { User } from "./../service/Service.ts";
 import { useNavigate, useParams, Navigate } from "react-router-dom";
@@ -8,7 +9,7 @@ import { useAuth } from "./../context/AuthContext";
 import { checkCourseDate } from "../utils/trainingDates";
 import DurationInput from "../components/DurationInput";
 import CourseDateHint from "../components/CourseDateHint";
-import { levelFromVma, targetTimeFromVma, vmaFromDemiCooper, vmaFromTargetTime } from "../utils/vma";
+import { checkTargetTime, levelFromVma, targetTimeFromVma, vmaFromDemiCooper, vmaFromTargetTime } from "../utils/vma";
 
 // Choix proposés sous forme de pastilles
 const DISTANCES = [{ value: 5, label: "5 km" }, { value: 10, label: "10 km" }, { value: 21, label: "Semi" }, { value: 42, label: "Marathon" }];
@@ -79,6 +80,12 @@ function EditPreferences() {
     const vmaEditedByHand = vmaDirect !== String(user?.vmaDirect ?? "");
     const timeEditedByHand = targetTime !== (user?.targetTime ?? "");
     const distanceChanged = Number(distance) !== Number(user?.distance);
+    // Temps modifié à la main : il doit rester atteignable pour la distance
+    // (si seule la distance change, le temps est recalculé à partir de la VMA, étape 3)
+    if (targetTime && timeEditedByHand) {
+      const timeError = checkTargetTime(Number(distance), targetTime);
+      if (timeError) { setError(timeError); return; }
+    }
     // 1. Temps objectif modifié : on recalcule la VMA (sauf si la VMA a aussi été modifiée à la main)
     if (targetTime && timeEditedByHand && !vmaEditedByHand) {
       const vma = vmaFromTargetTime(Number(distance), targetTime);
@@ -129,7 +136,8 @@ function EditPreferences() {
       }
       navigate(`/${user._id}`);
     } catch (error) {
-      console.log(error);
+      // Refus du serveur (ex : valeur hors limites) : on affiche son message au lieu de ne rien faire
+      setError(axios.isAxiosError(error) && error.response?.data?.message ? error.response.data.message : "Erreur lors de l'enregistrement.");
     }
   }
 

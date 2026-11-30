@@ -35,6 +35,8 @@ export default defineConfig([
       'no-unused-vars': 'off', // remplacée par la version TypeScript ci-dessous
       'no-undef': 'off', // TypeScript vérifie déjà les noms inconnus (recommandation typescript-eslint)
       '@typescript-eslint/no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Le hook useAuth est exporté avec son contexte (AuthContext.tsx) : sans effet sur le rechargement à chaud
+      'react-refresh/only-export-components': ['error', { allowConstantExport: true, allowExportNames: ['useAuth'] }],
     },
   },
 ])

@@ -10,7 +10,7 @@ import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 import "./SignupPage.css";
 import { checkCourseDate, getMinCourseDate, toLocalISO } from "../utils/trainingDates";
-import { levelFromVma, vmaFromDemiCooper, vmaFromTargetTime } from "../utils/vma";
+import { checkTargetTime, levelFromVma, vmaFromDemiCooper, vmaFromTargetTime } from "../utils/vma";
 import DurationInput from "../components/DurationInput";
 import CourseDateHint from "../components/CourseDateHint";
 
@@ -18,7 +18,7 @@ import CourseDateHint from "../components/CourseDateHint";
 type Goal = "course" | "improve" | null;
 
 // Choix proposés sous forme de boutons / pastilles
-const DISTANCES = [{ value: 5, label: "5 km" }, { value: 10, label: "10 km" }, { value: 21, label: "Semi" }, { value: 42, label: "Marathon" }];
+const DISTANCES = [{ value: 5, label: "5 km" }, { value: 10, label: "10 km" }, { value: 21, label: "Semi-marathon" }, { value: 42, label: "Marathon" }];
 const WEEK = [["lundi", "Lun"], ["mardi", "Mar"], ["mercredi", "Mer"], ["jeudi", "Jeu"], ["vendredi", "Ven"], ["samedi", "Sam"], ["dimanche", "Dim"]];
 
 function SignupPage() {
@@ -132,6 +132,11 @@ function SignupPage() {
         showError("Remplis au moins une des trois options pour estimer ta VMA.");
         return;
       }
+    }
+    // Temps saisi (objectif ou meilleur temps) : il doit rester atteignable pour la distance
+    if (((step === 5 && goal === "course") || (step === 4 && goal === "improve")) && targetTime && distance) {
+      const timeError = checkTargetTime(distance, targetTime);
+      if (timeError) { showError(timeError); return; }
     }
 
     goTo(index + 1);

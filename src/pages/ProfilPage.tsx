@@ -9,7 +9,7 @@ import "./ProfilPage.css";
 import { useNavigate } from "react-router-dom";
 import TrainingApp from "../algorythm/generate_plan.tsx";
 import { useAuth } from "../context/AuthContext";
-import { formatLongDate, timeUntil } from "../utils/trainingDates";
+import { formatLongDate, timeUntil, toLocalISO } from "../utils/trainingDates";
 
 // Utilisateur tel que renvoyé par GET /users/:id (avec beginningDate et signupDate calculées)
 interface User {
@@ -47,28 +47,25 @@ function ProfilPage() {
   // const navigate = useNavigate();
   // const { user } = useAuth();
 
-  //Fetch user informations
-  async function fetchUser() {
-    try {
-      const response = await myApi.get<User>(`/users/${id}`);
-      setUser(response.data);
-    } catch (error) {
-      console.log(error);
-    }
+  // Lit le profil (avec beginningDate et signupDate calculées par le backend) et l'affiche
+  function fetchUser() {
+    return myApi.get<User>(`/users/${id}`)
+      .then((response) => setUser(response.data))
+      .catch((error) => console.log(error));
   }
-  // Recharge le profil à l'ouverture de la page et quand l'id de l'URL change
+  // Recharge le profil à l'ouverture de la page et quand l'id de l'URL change.
+  // ignore : une réponse arrivée après un changement de page n'écrase pas le nouveau profil
   useEffect(() => {
-    fetchUser();
+    let ignore = false;
+    myApi.get<User>(`/users/${id}`)
+      .then((response) => { if (!ignore) setUser(response.data); })
+      .catch((error) => console.log(error));
+    return () => { ignore = true; };
   }, [id]);
 
   if (!user) {
     return <p>Loading...</p>;
   }
-
-  // proposer les jours de séances
-  // function seanceDay{
-
-  // }
 
   //Manage Edit profile button
   const handleEditPreferences = () => {
@@ -79,24 +76,31 @@ function ProfilPage() {
   const objective = user.courseDate
     ? `${goalName}${user.targetTime ? ` en ${formatTime(user.targetTime)}` : ""}`
     : `Progresser sur ${goalName === "Semi" || goalName === "Marathon" ? goalName.toLowerCase() : goalName}${user.targetTime ? ` (${formatTime(user.targetTime)})` : ""}`;
+  // Course passée : le plan continue (récupération puis blocs d'amélioration), on propose un nouvel objectif
+  const racePassed = !!user.courseDate && user.courseDate < toLocalISO(new Date());
 
-  return (
-    <>
-      {/* Résumé de l'objectif : compact, lisible sur mobile */}
+  // Résumé de l'objectif : compact, lisible sur mobile (affiché par TrainingApp sous le calendrier)
+  const goalCard = (
       <section className="goalCard">
         <div className="goalCardHeader">
-          <p className="goalCardLabel">Mon objectif</p>
+          <p className="goalCardLabel">{racePassed ? "Course terminée" : "Mon objectif"}</p>
           {imEditor && <button type="button" className="goalCardEdit" onClick={handleEditPreferences}>Modifier</button>}
         </div>
-        <p className="goalCardTitle">{objective}</p>
+        <p className="goalCardTitle">{objective}{racePassed && " ✓"}</p>
         {user.courseDate && <p className="goalCardDate">{formatLongDate(user.courseDate)} · {timeUntil(user.courseDate)}</p>}
+        {racePassed && (
+          <div className="goalCardNext">
+            <p>Bravo ! Ton plan continue avec de la récupération, puis des blocs pour progresser.</p>
+            {imEditor && <button type="button" className="btnPrimary" onClick={handleEditPreferences}>Choisir une nouvelle course</button>}
+          </div>
+        )}
         <div className="goalCardStats">
           <div>
-            <p className="goalStatLabel">VMA</p>
+            <p className="goalStatLabel">VMA estimé</p>
             <p className="goalStatValue">{user.vmaDirect ? `${String(user.vmaDirect).replace(".", ",")} km/h` : "—"}</p>
           </div>
           <div>
-            <p className="goalStatLabel">Niveau</p>
+            <p className="goalStatLabel">Niveau estimé</p>
             <p className="goalStatValue">{LEVEL_LABEL[user.level ?? 0] ?? "—"}</p>
           </div>
           <div>
@@ -106,11 +110,14 @@ function ProfilPage() {
           </div>
         </div>
       </section>
+  );
 
-      {/* Plan d'entraînement et calendrier */}
+  return (
+    <>
+      {/* Plan d'entraînement et calendrier, avec la carte objectif sous le calendrier */}
       {/* Après un test VMA : on recharge le profil (dates et jours calculés par le backend, nouvelles allures)
           et l'utilisateur partagé (pour que la page des préférences affiche la nouvelle VMA) */}
-      <TrainingApp user={user} onUserUpdated={() => { fetchUser(); authenticateUser(); }} />
+      <TrainingApp user={user} goalCard={goalCard} onUserUpdated={() => { fetchUser(); authenticateUser(); }} />
     </>
   );
 }

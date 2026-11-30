@@ -15,6 +15,18 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+// Utilisateur correspondant au token enregistré. undefined = pas de token, token expiré ou invalide,
+// compte supprimé, ou serveur injoignable : l'utilisateur est alors considéré comme déconnecté
+async function loadUser(): Promise<User | undefined> {
+  if (!localStorage.getItem("authToken")) return undefined;
+  try {
+    return await myApi.getUserInfos();
+  } catch (error) {
+    console.log(error);
+    return undefined;
+  }
+}
+
 // Hook à utiliser dans les composants : const { user } = useAuth();
 export function useAuth(): AuthContextType {
   const context = useContext(AuthContext);
@@ -26,42 +38,27 @@ export function useAuth(): AuthContextType {
 function AuthContextWrapper({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  // Chargement en cours seulement s'il y a un token à vérifier au démarrage
+  const [isLoading, setIsLoading] = useState(() => !!localStorage.getItem("authToken"));
+
+  // Enregistre le résultat de la vérification (undefined = déconnecté)
+  function applyUser(fetchedUser: User | undefined) {
+    setUser(fetchedUser ?? null);
+    setIsLoggedIn(!!fetchedUser);
+    setIsLoading(false);
+  }
 
   // Vérifie le token enregistré auprès du backend et récupère l'utilisateur.
   // Appelée au démarrage, et après la connexion / l'inscription.
   async function authenticateUser(): Promise<User | undefined> {
-    const token = localStorage.getItem("authToken");
-    if (!token) {
-      setUser(null);
-      setIsLoggedIn(false);
-      setIsLoading(false);
-      return;
-    }
-    try {
-      const fetchedUser = await myApi.getUserInfos();
-      // undefined = token expiré ou invalide, compte supprimé, ou serveur injoignable :
-      // l'utilisateur est considéré comme déconnecté
-      setUser(fetchedUser ?? null);
-      setIsLoggedIn(!!fetchedUser);
-      setIsLoading(false);
-      return fetchedUser;
-    } catch (error) {
-      setUser(null);
-      setIsLoggedIn(false);
-      setIsLoading(false);
-      console.log(error);
-    }
+    const fetchedUser = await loadUser();
+    applyUser(fetchedUser);
+    return fetchedUser;
   }
 
   // Au chargement de l'appli : reconnecte automatiquement si un token est enregistré
   useEffect(() => {
-    const token = localStorage.getItem("authToken");
-    if (token) {
-      authenticateUser();
-    } else {
-      setIsLoading(false);
-    }
+    if (localStorage.getItem("authToken")) loadUser().then(applyUser);
   }, []);
 
   return (
