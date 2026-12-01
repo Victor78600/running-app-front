@@ -17,7 +17,7 @@ function Navbar() {
     <header className="Navbar">
       {/* Logo : accueil, ou profil si connecté */}
       <Link to={isLoggedIn && user ? `/${user._id}` : "/"} className="navBrand">
-      <img className="runapp-logo" src="src/assets/logorunapp.png" alt="Logo RunApp" />
+      <img className="runapp-logo" src="/logorunapp.png" alt="Logo RunApp" />
        <h2>RunApp</h2>
        </Link>
       <nav className="navActions">

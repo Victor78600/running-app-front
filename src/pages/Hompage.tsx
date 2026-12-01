@@ -10,7 +10,7 @@ function HomePage() {
 
   return (
     <main className="page" style={{ textAlign: "center", marginTop: 48 }}>
-      <img src="src/assets/logorunapp.png" style={{ maxHeight:100, fontSize: 48, margin: "auto",  }}/>
+      <img src="/logorunapp.png" alt="RunApp" style={{ maxHeight: 100, margin: "auto" }} />
       <h1 className="pageTitle">Ton plan de course, adapté à toi</h1>
       <p className="pageSubtitle">
         5 km, 10 km, semi ou marathon : un plan basé sur ta VMA, tes jours disponibles et ton objectif.
