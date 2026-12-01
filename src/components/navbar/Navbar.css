@@ -8,7 +8,8 @@
     background: #0F0F0F;
     border-bottom: 1px solid #1E1E1E;
 }
-.navBrand{ color: #F0F0F0; font-weight: 700; font-size: 17px; white-space: nowrap; }
+.runapp-logo{ height: 50px;}
+.navBrand{ color: #F0F0F0; font-weight: 700; font-size: 17px; white-space: nowrap; display: flex; align-items: center;}
 .navBrand:hover{ color: #F0F0F0; }
 /* Actions : un prénom trop long est coupé par « … » pour garder le bouton visible */
 .navActions{ display: flex; align-items: center; gap: 12px; min-width: 0; }
