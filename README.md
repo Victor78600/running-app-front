@@ -25,26 +25,6 @@ Backend : [running-app-back](https://github.com/Victor78600/running-app-back)
 
 React 19 · TypeScript · Vite · React Router · Axios · Tailwind CSS — déployé sur Vercel.
 
-## Lancer le projet en local
-
-Prérequis : Node.js 20+ et le [backend](https://github.com/Victor78600/running-app-back) lancé en local.
-
-```bash
-npm install
-```
-
-Le fichier `.env` du dépôt pointe déjà vers le backend local :
-
-```env
-VITE_BACKEND_URL=http://localhost:5005/api
-```
-
-```bash
-npm run dev      # serveur de développement (http://localhost:5173)
-npm run build    # vérification TypeScript + build de production dans dist/
-npm run lint     # ESLint
-```
-
 ## Structure
 
 ```
